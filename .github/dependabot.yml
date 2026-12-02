@@ -25,6 +25,12 @@ updates:
     cooldown:
       default-days: 7
     labels: [dependencies, docker]
+    # The builder stays on the LTS the image is built from (noble, 24.04 in
+    # crates/cli/src/build/image.rs): new digests of 24.04, never 24.10 or 25.x.
+    # Moving to the next LTS changes both together, by hand.
+    ignore:
+      - dependency-name: ubuntu
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: cargo
     directory: /
     schedule:
