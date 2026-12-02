@@ -28,15 +28,26 @@ in, with disk, recovery and boot-repair tools on board.
 
 ## Make a stick
 
-You need macOS or Linux, [Rust](https://rustup.rs), Docker (the image build
-runs in a privileged `linux/amd64` container) and a USB stick you are happy to
-erase.
+You need macOS or Linux, Docker (the image build runs in a privileged
+`linux/amd64` container) and a USB stick you are happy to erase. Get the
+`agentboot` CLI for your machine from
+[Releases](https://github.com/macp-sh/agentboot/releases/latest), unpack it and
+put it on your PATH, then:
+
+```sh
+agentboot build --personalise
+agentboot flash dist/agentboot-<date>-amd64-personal.iso
+```
+
+The ISO is built on your machine, so it has the current packages and Claude
+Code: a released CLI downloads its own release's source the first time (checked
+against a hash built into it) and builds from that. To build from a checkout
+instead, with [Rust](https://rustup.rs):
 
 ```sh
 git clone https://github.com/macp-sh/agentboot && cd agentboot
 cargo install --path crates/cli
 agentboot build --personalise
-agentboot flash dist/agentboot-<version>-amd64-personal.iso
 ```
 
 A full build takes 30 to 40 minutes. `--personalise` adds your Claude token (a

@@ -29,6 +29,73 @@ pub fn repo_root() -> Result<PathBuf> {
     }
 }
 
+/// The SHA-256 of this release's source archive, set by the release workflow
+/// (.github/workflows/release.yml) when it builds the binaries. Unset in a
+/// build from a checkout.
+const SOURCE_SHA256: Option<&str> = option_env!("AGENTBOOT_SRC_SHA256");
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// What the image is built from: the checkout this runs in or, for a released
+/// binary run anywhere else, the source of its own release, downloaded once
+/// and checked against the hash built into it.
+fn source() -> Result<PathBuf> {
+    match (repo_root(), SOURCE_SHA256) {
+        (Ok(repo), _) => Ok(repo),
+        (Err(_), Some(sha)) => release_source(sha),
+        (Err(e), None) => Err(e),
+    }
+}
+
+fn release_source(sha: &str) -> Result<PathBuf> {
+    let cache = cache_dir()?.join(format!("src-{VERSION}"));
+    if cache.join("image/theme/theme.json").exists() {
+        return Ok(cache);
+    }
+    let url = format!(
+        "https://github.com/macp-sh/agentboot/releases/download/v{VERSION}/agentboot-src-{VERSION}.tar.gz"
+    );
+    eprintln!("Downloading the agentboot {VERSION} source to build from...");
+    let data = image::download(&url)?;
+    let got = image::sha256_hex(&data);
+    if got != sha {
+        bail!("the source from {url} does not match this release (SHA-256 {got}, expected {sha})");
+    }
+    // Unpacked beside the cache and renamed into place, so an interrupted
+    // download never leaves a half-unpacked tree that looks complete.
+    let parent = cache.parent().context("cache path has no parent")?;
+    std::fs::create_dir_all(parent)?;
+    let staging = parent.join(format!(".src-{VERSION}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&staging);
+    std::fs::create_dir_all(&staging)?;
+    let archive = staging.join("src.tar.gz");
+    std::fs::write(&archive, &data)?;
+    // The archive holds one top-level folder, agentboot-<version>/.
+    run(Command::new("tar")
+        .arg("-xzf")
+        .arg(&archive)
+        .arg("-C")
+        .arg(&staging)
+        .arg("--strip-components=1"))?;
+    std::fs::remove_file(&archive)?;
+    let _ = std::fs::remove_dir_all(&cache);
+    std::fs::rename(&staging, &cache)?;
+    Ok(cache)
+}
+
+/// Where downloaded sources are kept: $XDG_CACHE_HOME, else ~/Library/Caches
+/// on macOS and ~/.cache elsewhere.
+fn cache_dir() -> Result<PathBuf> {
+    if let Some(x) = std::env::var_os("XDG_CACHE_HOME").filter(|x| !x.is_empty()) {
+        return Ok(PathBuf::from(x).join("agentboot"));
+    }
+    let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+    Ok(if cfg!(target_os = "macos") {
+        home.join("Library/Caches/agentboot")
+    } else {
+        home.join(".cache/agentboot")
+    })
+}
+
 fn run(cmd: &mut Command) -> Result<()> {
     let status = cmd
         .status()
@@ -51,11 +118,20 @@ pub struct Options {
 
 /// Builds the base ISO; returns its path on this machine.
 pub fn build(o: Options) -> Result<PathBuf> {
+    let checkout = o.src.is_some() || repo_root().is_ok();
     let repo = match &o.src {
         Some(s) => s.clone(),
-        None => repo_root()?,
+        None => source()?,
     };
-    let out = o.out.clone().unwrap_or_else(|| repo.join("dist"));
+    // Outside a checkout the ISO goes to dist/ where this runs, the same place
+    // `personalise` looks for it by default.
+    let out = o.out.clone().unwrap_or_else(|| {
+        if checkout {
+            repo.join("dist")
+        } else {
+            PathBuf::from("dist")
+        }
+    });
     if o.native {
         let live = match o.live {
             Some(l) => l,
