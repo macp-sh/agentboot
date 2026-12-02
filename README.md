@@ -4,6 +4,9 @@
 
 **Boot any machine into Claude Code.**
 
+[![ci](https://github.com/macp-sh/agentboot/actions/workflows/ci.yml/badge.svg)](https://github.com/macp-sh/agentboot/actions/workflows/ci.yml)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+
 A USB stick that boots any x86 PC straight into Claude Code, online and signed
 in, with disk, recovery and boot-repair tools on board.
 
@@ -11,6 +14,17 @@ in, with disk, recovery and boot-repair tools on board.
 <img src=".github/readme/console.png" width="49%" alt="The agentboot console: the machine's network, Claude sign-in, SSH and disks, a numbered menu starting with Start Claude Code, and a countdown into Claude Code">
 
 </div>
+
+## What it's for
+
+- A Linux or Windows machine that no longer boots: GRUB and EFI repair,
+  initramfs rebuilds, Windows registry and password fixes.
+- A failing disk: SMART triage, then an image with `ddrescue` before anything
+  else touches it.
+- Encrypted or layered storage: LUKS, BitLocker, LVM, mdadm and ZFS, unlocked
+  and mounted read-only.
+- Recovering, cloning or wiping disks, and checking hardware.
+- Rescue over SSH on a machine with no screen.
 
 ## Make a stick
 
@@ -25,26 +39,59 @@ agentboot build --personalise
 agentboot flash dist/agentboot-<version>-amd64-personal.iso
 ```
 
-`--personalise` adds your Claude token (a one-time approval in your browser),
-the Wi-Fi networks your computer has saved and, optionally, your SSH key.
+A full build takes 30 to 40 minutes. `--personalise` adds your Claude token (a
+one-time approval in your browser), the Wi-Fi networks your computer has saved
+and, optionally, your SSH key, then prints the `flash` command to run.
 `flash` lists only removable disks and checks the stick after writing.
 
 > [!WARNING]
 > A personalised stick holds your Claude token and Wi-Fi passwords in plain
-> text. Treat it like a key.
+> text. Treat it like a key. The threat model is in [SECURITY.md](SECURITY.md).
 
 ## On boot
 
 The boot menu starts by itself, then the console shows the machine's network,
 disks and sign-in. If there is no network it opens Wi-Fi; if there is no token
 it shows a QR code so you can sign in from your phone. Then it counts down
-into Claude Code, which is told to look before it touches anything and to say
-what each change to a disk will do before it makes it. `ab-mount` unlocks and mounts the machine's installed
-system read-only; the full tool list is in
-[`image/packages.txt`](image/packages.txt).
+into Claude Code.
 
-Tokens last a year. `agentboot refresh` updates a written stick without
-reflashing. Every prompt has a flag for scripted use: see `agentboot help`.
+It works with BIOS and UEFI, with Secure Boot on. Nothing on the machine
+changes until you ask:
+
+- `ab-mount` unlocks and assembles the installed system and mounts it
+  read-only, without replaying dirty journals; `ab-mount --rw` makes it
+  writable for repairs.
+- `ab-chroot` runs commands inside it, with `/dev`, `/proc`, `/sys`, `/run`
+  and efivars bound in.
+- Claude Code is told to look before it touches anything, to say what each
+  write to a disk will do before it makes it, to back up a file before
+  editing it, and never to write to the stick it booted from.
+- SSH is off unless you added a key, and then takes keys only, with new host
+  keys each boot.
+
+On board, among others ([full list](image/packages.txt)):
+
+| | |
+|---|---|
+| Disks | parted, gdisk, partclone, fsarchiver, clonezilla, ddrescue, nwipe, smartctl, nvme-cli |
+| Filesystems and storage | ext4, XFS, btrfs, NTFS, exFAT, f2fs, cryptsetup, LVM, mdadm, ZFS |
+| Recovery | testdisk and photorec, sleuthkit, foremost, ewf-tools |
+| Boot and Windows | efibootmgr, os-prober, chntpw, hivex |
+| Backup and network | rsync, rclone, restic, borg, sshfs, nmap, tcpdump, mtr, iperf3 |
+| Hardware | lshw, inxi, dmidecode, lm-sensors, memtester, stress-ng, fio, fwupd |
+
+## Commands
+
+| | |
+|---|---|
+| `agentboot build` | Build the base ISO into `dist/`, in Docker (`--native` on an Ubuntu or Debian host as root, `--patch` for a quick rebuild that keeps the installed packages) |
+| `agentboot personalise` | Copy a base ISO and fill its slot: Claude token, Wi-Fi networks, SSH keys |
+| `agentboot flash` | Write an ISO to a USB stick, then check the stick matches |
+| `agentboot refresh` | Update the slot on a written stick without reflashing |
+| `agentboot inspect` | Show what an ISO's or stick's slot holds (secrets are never printed) |
+
+Tokens last a year: `refresh` puts a new one on the stick. Every prompt has a
+flag for scripted use: see `agentboot help`.
 
 The build uses the Claude Code release the image was tested with; set
 `CLAUDE_CODE_VERSION` to build with another.
