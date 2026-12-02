@@ -29,7 +29,6 @@ foot-terminfo
 fontconfig
 tmux
 fonts-jetbrains-mono
-fonts-inter
 # fallbacks fontconfig gives foot for characters JetBrains Mono lacks: without
 # them Claude Code's status symbols showed as crossed-out boxes
 fonts-dejavu-core

@@ -15,7 +15,7 @@ FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1
 RUN sed -i 's/^Components: main$/Components: main universe/' /etc/apt/sources.list.d/ubuntu.sources \
  && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      squashfs-tools xorriso mtools dosfstools librsvg2-bin ca-certificates zstd fonts-jetbrains-mono fonts-inter fontconfig \
+      squashfs-tools xorriso mtools dosfstools librsvg2-bin ca-certificates zstd fonts-jetbrains-mono fontconfig \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=rust /agentboot /usr/local/bin/agentboot
 COPY --from=rust /ab-live /usr/local/lib/agentboot/ab-live

@@ -11,7 +11,7 @@ A USB stick that boots any x86 PC straight into Claude Code, online and signed
 in, with disk, recovery and boot-repair tools on board.
 
 <img src=".github/readme/boot-menu.png" width="49%" alt="The agentboot boot menu: a round mint mascot under a starry sky, the agentboot wordmark, and a menu with Start, Start in text mode and Firmware setup">
-<img src=".github/readme/console.png" width="49%" alt="The agentboot console: the machine's network, Claude sign-in, SSH and disks, a numbered menu starting with Start Claude Code, and a countdown into Claude Code">
+<img src=".github/readme/console.png" width="49%" alt="The agentboot console: this machine's SSH address and disks, and a numbered menu starting with Start Claude Code in auto mode, with the network and Claude sign-in shown beside Wi-Fi and Sign in to Claude">
 
 </div>
 

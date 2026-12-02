@@ -35,6 +35,14 @@ const BASE_SHA256: &str = "e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7
 /// Claude Code's downloads, checked the same way as the official installer
 /// (https://claude.ai/install.sh): manifest.json, SHA-256.
 const CLAUDE_BASE: &str = "https://downloads.claude.ai/claude-code-releases";
+/// Google Sans Flex (SIL OFL, no Reserved Font Names), the theme's sans: the
+/// wordmark, captions and GRUB's countdown. Not packaged by Ubuntu, so it comes
+/// from Google Fonts' repository at a pinned commit, checked by SHA-256. Only
+/// images rendered from it and a GRUB font converted from it reach the stick;
+/// the GRUB font is renamed, as Google's trademark notes ask of modified
+/// versions. https://github.com/google/fonts/blob/main/ofl/googlesansflex/TRADEMARKS.md
+const SANS_URL: &str = "https://raw.githubusercontent.com/google/fonts/fa826bb2a3e26df8c1bee99351fc0d039aeed7d2/ofl/googlesansflex/GoogleSansFlex%5BROND,opsz,slnt,wdth,wght%5D.ttf";
+const SANS_SHA256: &str = "a9ac770798857d5e8ac593ced42b22e40a7c08cec98319f92b0eccc2783a77ba";
 /// The Claude Code release the image is built and tested with. The phone
 /// sign-in reads `claude setup-token`'s output and error messages, ab-claude
 /// relies on IS_SANDBOX, and /root/.claude.json pre-seeds onboarding keys, all
@@ -336,24 +344,67 @@ apt-get -y autoremove --purge",
     fn render(&self, svg: &str, png: &Path, width: Option<u32>) -> Result<()> {
         let tmp = png.with_extension("svg");
         write(&tmp, svg, 0o644)?;
-        let mut cmd = vec!["rsvg-convert".to_string()];
+        let mut cmd = Command::new("rsvg-convert");
         if let Some(w) = width {
-            cmd.extend(["-w".into(), w.to_string()]);
+            cmd.arg("-w").arg(w.to_string());
         }
-        cmd.extend([
-            "-o".into(),
-            png.to_str().unwrap().into(),
-            tmp.to_str().unwrap().into(),
-        ]);
-        let refs: Vec<&str> = cmd.iter().map(String::as_str).collect();
-        sh(&refs)?;
+        // The system's fonts plus the downloaded sans (sans_font).
+        cmd.env("FONTCONFIG_FILE", self.fonts_dir().join("fonts.conf"));
+        let status = cmd
+            .arg("-o")
+            .arg(png)
+            .arg(&tmp)
+            .status()
+            .context("can't run rsvg-convert")?;
+        if !status.success() {
+            bail!("rsvg-convert failed ({status}) on {}", tmp.display());
+        }
         fs::remove_file(tmp)?;
         Ok(())
+    }
+
+    fn fonts_dir(&self) -> PathBuf {
+        self.p.work.join("fonts")
+    }
+
+    /// The theme's sans in the work directory, downloaded once and checked,
+    /// with a fontconfig file that adds it to the system's fonts for
+    /// rsvg-convert only. Returns the font's path.
+    fn sans_font(&self) -> Result<PathBuf> {
+        let dir = self.fonts_dir();
+        let ttf = dir.join("GoogleSansFlex.ttf");
+        let current = fs::read(&ttf).is_ok_and(|b| sha256_hex(&b) == SANS_SHA256);
+        if !current {
+            let data = download(SANS_URL)?;
+            let got = sha256_hex(&data);
+            if got != SANS_SHA256 {
+                bail!("Google Sans Flex checksum mismatch: {got} != {SANS_SHA256}");
+            }
+            write(&ttf, data, 0o644)?;
+        }
+        write(
+            &dir.join("fonts.conf"),
+            format!(
+                r#"<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+  <dir>{}</dir>
+  <cachedir>{}</cachedir>
+</fontconfig>
+"#,
+                dir.display(),
+                dir.join("cache").display()
+            ),
+            0o644,
+        )?;
+        Ok(ttf)
     }
 
     fn theme(&self) -> Result<()> {
         let t = &self.theme;
         log(&format!("theme {}", t.name));
+        let sans = self.sans_font()?;
         let theme_dir = self.p.src.join("image/theme");
         let share = self.c("usr/share/agentboot");
         fs::create_dir_all(&share)?;
@@ -423,20 +474,22 @@ apt-get -y autoremove --purge",
             self.render(&svg, &grub.join(format!("{name}.png")), None)?;
         }
         let mut names = Vec::new();
-        for (role, size, file) in [
+        // The sans goes into the chroot for grub-mkfont only; the live system
+        // itself shows no sans text.
+        fs::copy(&sans, self.c("tmp/ab-sans.ttf"))?;
+        for (role, size, file, name) in [
             (
                 "menu",
                 16,
                 "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf",
+                None,
             ),
-            (
-                "caption",
-                14,
-                "/usr/share/fonts/opentype/inter/Inter-Regular.otf",
-            ),
+            // Its variable font's default instance: weight 400.
+            ("caption", 14, "/tmp/ab-sans.ttf", Some("agentboot sans")),
         ] {
             let out = format!("/tmp/ab-{role}.pf2");
-            self.in_chroot(&format!("grub-mkfont -s {size} -o {out} {file}"))?;
+            let rename = name.map(|n| format!("-n '{n}' ")).unwrap_or_default();
+            self.in_chroot(&format!("grub-mkfont {rename}-s {size} -o {out} {file}"))?;
             let dest = grub.join(format!("{role}.pf2"));
             fs::copy(self.c(out.trim_start_matches('/')), &dest)?;
             names.push(pf2_name(&dest)?);

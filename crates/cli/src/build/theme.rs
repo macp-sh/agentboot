@@ -146,13 +146,13 @@ pub fn select_svgs(t: &Theme) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// The wordmark rendered in Inter (SIL OFL) at build time, sized to
+/// The wordmark rendered in Google Sans Flex (SIL OFL) at build time, sized to
 /// WORDMARK_HEIGHT. "agentboot" splits ink/mint; a custom title renders in ink.
 pub fn wordmark_svg(t: &Theme) -> (String, u32) {
     let c = &t.colours;
     let h = WORDMARK_HEIGHT;
     let w = if t.title == "agentboot" {
-        174
+        160
     } else {
         ((t.title.chars().count() as u32) * 20).max(80)
     };
