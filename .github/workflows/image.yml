@@ -1,0 +1,199 @@
+name: image
+
+# Builds the base ISO on GitHub's hosted runners, boot-tests it in QEMU (UEFI
+# with Secure Boot, then BIOS) and attaches it to a release as
+# agentboot-amd64.iso. The release itself never changes: a fortnightly rebuild
+# replaces only the ISO, its line in SHA256SUMS and the "built" note, so a stick
+# written from a release picks up current Ubuntu packages and Claude Code
+# without a new version. A new version (a v* tag, through release.yml) gets its
+# own ISO; older releases keep their last one.
+#
+# Hosted runners are free for public repositories:
+# https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions
+# A pull request that touches the image builds and boot-tests it, and publishes
+# nothing.
+on:
+  # The 1st and 15th: cron has no "every two weeks".
+  schedule:
+    - cron: "0 3 1,15 * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to rebuild (default the latest)
+        required: false
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - image/**
+      - build/**
+      - crates/**
+      - Cargo.lock
+      - test/full.sh
+      - .github/workflows/image.yml
+
+concurrency:
+  # One publish at a time (schedule, dispatch and a new tag share a group); a
+  # newer push to a pull request replaces its older build.
+  group: image-${{ github.event.pull_request.number || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.r.outputs.tag }}
+      claude: ${{ steps.r.outputs.claude }}
+    steps:
+      - id: r
+        name: Release and Claude Code version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          tag=""
+          if [ "$EVENT" != pull_request ]; then
+            tag=${INPUT_TAG:-$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)}
+            case "$tag" in v[0-9]*) ;; *) echo "not a release tag: $tag"; exit 1 ;; esac
+          fi
+          # Claude Code's stable channel, which the official installer offers
+          # beside latest (https://claude.ai/install.sh: stable|latest|VERSION).
+          # It overrides the version pinned in crates/cli/src/build/image.rs; the
+          # boot test below is the gate a new release has to pass.
+          claude=$(curl -fsS https://downloads.claude.ai/claude-code-releases/stable | tr -d '[:space:]')
+          echo "$claude" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "unexpected Claude Code version: $claude"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "claude=$claude" >> "$GITHUB_OUTPUT"
+          echo "Building ${tag:-this pull request} with Claude Code $claude"
+
+  build:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A release is rebuilt from its own tag, so unreleased work never
+          # reaches its ISO; only the packages and Claude Code are newer.
+          ref: ${{ needs.resolve.outputs.tag || github.sha }}
+      # A hosted runner has about 14 GB free; the chroot, squashfs and ISO need
+      # more. These preinstalled toolchains are not used here.
+      # https://docs.github.com/en/actions/using-github-hosted-runners/using-github-hosted-runners/about-github-hosted-runners#standard-github-hosted-runners-for-public-repositories
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          df -h /
+      # The toolchain comes from rust-toolchain.toml; rustup is on the runner.
+      - name: Build the CLI and the boot test
+        run: cargo build --release --locked -p agentboot -p agentboot-boottest
+      - name: Build the ISO
+        env:
+          CLAUDE_CODE_VERSION: ${{ needs.resolve.outputs.claude }}
+        run: |
+          set -euo pipefail
+          target/release/agentboot build
+          # dist/ is new on the runner, so this build's ISO is the only one.
+          iso=$(echo dist/agentboot-*-amd64.iso)
+          [ -f "$iso" ] || { echo "no ISO in dist/"; exit 1; }
+          ls -l "$iso"
+          echo "ISO=$iso" >> "$GITHUB_ENV"
+      # Hosted Linux runners have KVM; this udev rule lets the runner user open
+      # /dev/kvm, as GitHub documents for emulators. boot-test runs QEMU with
+      # -enable-kvm, so it fails at once rather than crawling if KVM is missing.
+      # https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/
+      - name: QEMU, OVMF and KVM
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf openssh-client
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Boot test, UEFI with Secure Boot
+        run: target/release/boot-test "$ISO" --out test-output
+      - name: Boot test, BIOS
+        run: target/release/boot-test "$ISO" --bios --out test-output
+      - name: Keep the boot test's logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: boot-test
+          path: |
+            test-output/*.log
+            test-output/*.png
+          retention-days: 7
+      - name: Stage the ISO
+        if: needs.resolve.outputs.tag != ''
+        run: |
+          mkdir -p publish
+          mv "$ISO" publish/agentboot-amd64.iso
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.resolve.outputs.tag != ''
+        with:
+          name: iso
+          path: publish/agentboot-amd64.iso
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  publish:
+    needs: [resolve, build]
+    if: needs.resolve.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.resolve.outputs.tag }}
+      CLAUDE: ${{ needs.resolve.outputs.claude }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: iso
+      - name: Replace the ISO and its checksum on the release
+        run: |
+          set -euo pipefail
+          iso=agentboot-amd64.iso
+          # Each file in a release must be under 2 GiB:
+          # https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases#storage-and-bandwidth-quotas
+          size=$(stat -c %s "$iso")
+          [ "$size" -lt 2147483648 ] || { echo "$iso is $size bytes, over GitHub's 2 GiB limit for a release file"; exit 1; }
+          sha=$(sha256sum "$iso" | cut -d' ' -f1)
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p SHA256SUMS -O old.sums
+          { grep -v "  $iso\$" old.sums || true; echo "$sha  $iso"; } > SHA256SUMS
+          # Upload under a temporary name, then delete the old file and rename
+          # the new one, so the release is without the file only between two
+          # API calls rather than for a whole upload (--clobber deletes first).
+          # https://docs.github.com/en/rest/releases/assets#update-a-release-asset
+          swap() {
+            cp "$1" "$1.new"
+            gh release upload "$TAG" "$1.new" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release delete-asset "$TAG" "$1" --repo "$GITHUB_REPOSITORY" -y 2>/dev/null || true
+            id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$1.new\") | .id")
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" -f name="$1" > /dev/null
+          }
+          swap "$iso"
+          swap SHA256SUMS
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+      - name: Note when and with what the ISO was built
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body > body.md
+          # The block between the markers is this workflow's; the rest is release.yml's.
+          sed -i '/^<!-- image -->$/,/^<!-- \/image -->$/d' body.md
+          cat >> body.md <<EOF
+          <!-- image -->
+          **ISO:** \`agentboot-amd64.iso\`, built $(date -u +%Y-%m-%d) from $TAG with Claude Code $CLAUDE and Ubuntu 24.04's packages of that day. It is rebuilt on the 1st and 15th of each month. SHA-256 \`$SHA\`.
+          <!-- /image -->
+          EOF
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file body.md

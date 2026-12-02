@@ -1,9 +1,9 @@
 name: ci
 
 # Runs format, clippy and tests on every PR and push to main; `gate` is the
-# single required check on main. The ISO itself is built and boot-tested on an
-# x86 machine (`agentboot build`, test/full.sh), not here: a build takes 30-40
-# minutes of a hosted runner.
+# single required check on main. The ISO is built and boot-tested by image.yml,
+# on pull requests that touch the image and for each release; it takes too long
+# to gate every PR on.
 on:
   pull_request:
   push:
