@@ -739,6 +739,121 @@ fn respond(
     let _ = req.respond(response);
 }
 
+/// `ab-live signin-check`, run by the boot test: drives the phone sign-in as far
+/// as it goes without an account, against the Claude Code on this image. The
+/// image takes Claude Code's stable release at build time, and this flow reads
+/// setup-token's output (its link, its replies), which a new release can
+/// change. Checks that setup-token's link is found, that the phone page serves
+/// it, that a code that can't be exchanged is read as rejected, and that the
+/// retry brings a new link. The made-up code reaches Claude's token server
+/// once and is refused there, as a mistyped code would be.
+pub fn check() -> i32 {
+    use std::time::{Duration, Instant};
+    let (tx, _rx) = std::sync::mpsc::channel();
+    let session = match Session::start(tx) {
+        Ok(s) => s,
+        Err(e) => {
+            println!("FAIL setup-token starts ({e})");
+            println!("signin-check: failed");
+            return 1;
+        }
+    };
+    // Waits for a condition on the session; stops early once it has failed.
+    let wait = |secs: u64, f: &dyn Fn(&Shared) -> bool| -> bool {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(secs) {
+            {
+                let s = session.shared.lock().unwrap();
+                if f(&s) {
+                    return true;
+                }
+                if s.phase == Phase::Failed {
+                    return false;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        false
+    };
+    let mut failures = 0;
+    let mut check = |ok: bool, what: &str| {
+        println!("{} {what}", if ok { "ok  " } else { "FAIL" });
+        if !ok {
+            failures += 1;
+        }
+        ok
+    };
+    let report = |failures: i32| {
+        let s = session.shared.lock().unwrap();
+        if let Some(e) = &s.error {
+            println!("setup-token: {e}");
+        }
+        if failures == 0 {
+            println!("signin-check: passed");
+            0
+        } else {
+            println!("signin-check: failed");
+            1
+        }
+    };
+
+    if !check(
+        wait(START_LIMIT.as_secs(), &|s| {
+            s.phase == Phase::Waiting && s.state.is_some()
+        }),
+        "setup-token's sign-in link is found, with its state",
+    ) {
+        return report(failures);
+    }
+    let first = session.shared.lock().unwrap().state.clone();
+
+    // The phone page, fetched as the phone would, over this machine's own port.
+    let page = if wait(15, &|s| s.page.is_some()) {
+        let url = session
+            .shared
+            .lock()
+            .unwrap()
+            .page
+            .clone()
+            .unwrap_or_default();
+        let path = url.rsplit('/').next().unwrap_or("").to_string();
+        let mut body = String::new();
+        if let Ok(mut c) = std::net::TcpStream::connect(("127.0.0.1", PORT)) {
+            let _ = c.set_read_timeout(Some(Duration::from_secs(5)));
+            let _ = write!(c, "GET /{path} HTTP/1.0\r\nHost: localhost\r\n\r\n");
+            let _ = c.read_to_string(&mut body);
+        }
+        body
+    } else {
+        String::new()
+    };
+    check(
+        page.contains("Sign in to Claude") && page.contains("/oauth/authorize"),
+        "the phone page serves the sign-in link",
+    );
+
+    let code = format!("agentbootbootcheck#{}", first.clone().unwrap_or_default());
+    check(
+        session.submit(&code).is_ok(),
+        "a code in setup-token's format is sent",
+    );
+    if !check(
+        wait(CHECK_LIMIT.as_secs() + 15, &|s| {
+            s.attempt >= 1 && s.notice.as_deref() == Some(REJECTED)
+        }),
+        "Claude Code's reply to a refused code is read as rejected",
+    ) {
+        return report(failures);
+    }
+    check(
+        wait(START_LIMIT.as_secs(), &|s| {
+            s.phase == Phase::Waiting && s.state.is_some() && s.state != first
+        }),
+        "the retry brings a new sign-in link",
+    );
+    report(failures)
+}
+
 /// Hands the token to Claude Code from now on: new shells, ab-claude, ab-status.
 /// Avoids `std::env::set_var` here because this is called from a background
 /// thread while other threads spawn subprocesses; `/run/agentboot/claude.env`

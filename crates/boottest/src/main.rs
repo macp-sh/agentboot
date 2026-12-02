@@ -262,6 +262,16 @@ fn main() -> Result<()> {
         ssh(&key, "tmux capture-pane -p -t agentboot:1").contains("── Menu"),
         "the menu stayed in window 1",
     );
+    if !bios {
+        // The phone sign-in against this image's Claude Code (UEFI only: one
+        // made-up code per build is enough to reach Claude's token server).
+        let signin = ssh(&key, "/usr/local/lib/agentboot/ab-live signin-check");
+        print!("{signin}");
+        check(
+            signin.contains("signin-check: passed"),
+            "the phone sign-in reads Claude Code's link and replies",
+        );
+    }
     screenshot(&qmp, &out.join(format!("{mode}-final.png")));
     if failures > 0 {
         bail!("{failures} check(s) failed in {mode}");

@@ -28,21 +28,40 @@ in, with disk, recovery and boot-repair tools on board.
 
 ## Make a stick
 
-You need macOS or Linux, Docker (the image build runs in a privileged
-`linux/amd64` container) and a USB stick you are happy to erase. Get the
-`agentboot` CLI for your machine from
-[Releases](https://github.com/macp-sh/agentboot/releases/latest), unpack it and
-put it on your PATH, then:
+You need macOS or Linux and a USB stick you are happy to erase. Get the
+`agentboot` CLI for your machine and `agentboot-amd64.iso` from
+[Releases](https://github.com/macp-sh/agentboot/releases/latest), unpack the
+CLI and put it on your PATH, then:
+
+```sh
+agentboot personalise --base agentboot-amd64.iso
+agentboot flash agentboot-amd64-personal.iso
+```
+
+`personalise` adds your Claude token (a one-time approval in your browser),
+the Wi-Fi networks your computer has saved and, optionally, your SSH key.
+`flash` lists only removable disks and checks the stick after writing.
+
+The ISO is rebuilt on the 1st and 15th of each month with current Ubuntu
+packages and Claude Code, and boot-tested before it replaces the last one; the
+release notes say when it was built. Check a download with
+`sha256sum -c SHA256SUMS --ignore-missing`.
+
+> [!WARNING]
+> A personalised stick holds your Claude token and Wi-Fi passwords in plain
+> text. Treat it like a key. The threat model is in [SECURITY.md](SECURITY.md).
+
+### Build the ISO yourself
+
+With Docker (the build runs in a privileged `linux/amd64` container), a
+released CLI builds from its own release's source, downloaded the first time
+and checked against a hash built into it:
 
 ```sh
 agentboot build --personalise
-agentboot flash dist/agentboot-<date>-amd64-personal.iso
 ```
 
-The ISO is built on your machine, so it has the current packages and Claude
-Code: a released CLI downloads its own release's source the first time (checked
-against a hash built into it) and builds from that. To build from a checkout
-instead, with [Rust](https://rustup.rs):
+To build from a checkout instead, with [Rust](https://rustup.rs):
 
 ```sh
 git clone https://github.com/macp-sh/agentboot && cd agentboot
@@ -50,14 +69,9 @@ cargo install --path crates/cli
 agentboot build --personalise
 ```
 
-A full build takes 30 to 40 minutes. `--personalise` adds your Claude token (a
-one-time approval in your browser), the Wi-Fi networks your computer has saved
-and, optionally, your SSH key, then prints the `flash` command to run.
-`flash` lists only removable disks and checks the stick after writing.
-
-> [!WARNING]
-> A personalised stick holds your Claude token and Wi-Fi passwords in plain
-> text. Treat it like a key. The threat model is in [SECURITY.md](SECURITY.md).
+A full build takes 30 to 40 minutes under amd64 emulation (an Apple Silicon
+Mac) and a few minutes on an x86 machine. `--personalise` then prints the
+`flash` command to run.
 
 ## On boot
 
