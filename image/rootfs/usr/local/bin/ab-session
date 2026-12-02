@@ -1,0 +1,18 @@
+#!/bin/sh
+# The live session: one tmux session shared by the kiosk, the text console and
+# SSH logins (tmux attach -t agentboot), with a window per F key: 1 the menu
+# (the console), 2 Claude Code, 3 a shell.
+#
+# This loops rather than exec'ing tmux: a detach (Ctrl-b d) ended foot, which
+# cage didn't notice (foot was left a zombie), so the screen stayed black. Now a
+# detach reattaches, and a session that has gone is made again.
+while :; do
+  if ! tmux has-session -t agentboot 2>/dev/null; then
+    tmux new-session -d -s agentboot -n menu ab-window
+    tmux new-window -d -t agentboot:2 -n claude ab-claude
+    tmux new-window -d -t agentboot:3 -n shell "bash -l"
+    tmux select-window -t agentboot:1
+  fi
+  tmux attach -t agentboot
+  sleep 1
+done

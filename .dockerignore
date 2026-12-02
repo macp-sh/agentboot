@@ -1,0 +1,6 @@
+# Only the Rust sources go into the builder image; image/ is mounted at run time.
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates/

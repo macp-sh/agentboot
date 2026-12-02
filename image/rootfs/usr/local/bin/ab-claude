@@ -1,0 +1,26 @@
+#!/bin/sh
+# tmux window 2 (F2): Claude Code. The menu (F1) starts it here, in the mode
+# chosen there (/run/agentboot/claude-mode: auto or bypassPermissions), and
+# switches to this window; a running session stays when you go to the menu.
+# When Claude Code quits, Enter starts it again.
+export DISABLE_AUTOUPDATER=1 # read-only stick: new Claude Code versions come with a new image
+# Claude Code refuses to skip permissions as root unless IS_SANDBOX=1 (its
+# check in 2.1.332: process.getuid()===0 && process.env.IS_SANDBOX!=="1").
+# A live stick is a deliberate sandbox in that sense, though Claude can still
+# write the machine's disks.
+export IS_SANDBOX=1
+# the waiting screen hides the cursor; Claude Code shows it again
+say() { printf '\033[?25l\033[2J\033[H\n\n    %s\n\n    \033[1mEnter\033[0m \033[38;2;154;168;204mstart\033[0m   \033[1mF1\033[0m \033[38;2;154;168;204mmenu\033[0m\n' "$1"; }
+say "Claude Code isn't running."
+read -r _
+while :; do
+  [ -r /run/agentboot/claude.env ] && . /run/agentboot/claude.env
+  mode=$(cat /run/agentboot/claude-mode 2>/dev/null)
+  case $mode in auto | bypassPermissions) ;; *) mode=auto ;; esac
+  # --allow-dangerously-skip-permissions keeps skip permissions in Shift+Tab's
+  # cycle whichever mode it starts in
+  printf '\033[?25h\033[2J\033[H'
+  (cd /root && claude --permission-mode "$mode" --allow-dangerously-skip-permissions)
+  say "Claude Code stopped."
+  read -r _
+done

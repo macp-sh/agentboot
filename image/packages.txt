@@ -1,0 +1,157 @@
+# Installed into the live system with --no-install-recommends (Ubuntu 24.04,
+# main and universe). One package per line; # starts a comment.
+
+# Boot: kernel, live-boot (casper), splash, and the signed Secure Boot chain
+# that crates/cli/src/build/image.rs copies onto the ISO
+linux-image-generic
+casper
+plymouth
+shim-signed
+grub-efi-amd64-signed
+grub-efi-amd64-bin
+grub-pc-bin
+grub2-common
+mtools
+dosfstools
+initramfs-tools
+systemd-sysv
+sudo
+locales
+console-setup
+kbd
+tzdata
+ca-certificates
+
+# Live session: one full-screen terminal, no desktop
+cage
+foot
+foot-terminfo
+fontconfig
+tmux
+fonts-jetbrains-mono
+fonts-inter
+# fallbacks fontconfig gives foot for characters JetBrains Mono lacks: without
+# them Claude Code's status symbols showed as crossed-out boxes
+fonts-dejavu-core
+fonts-symbola
+fonts-noto-color-emoji
+less
+nano
+vim
+bash-completion
+
+# Network: NetworkManager for Ethernet and Wi-Fi (nmtui), phone tethering, SSH
+network-manager
+# chrony: network time. Its postinst installs /etc/chrony/chrony.conf, which the
+# image/rootfs copy then replaces (crates/cli/src/build/image.rs runs overlay()
+# after the packages install, and no package installs after that).
+chrony
+wpasupplicant
+iw
+wireless-regdb
+linux-firmware
+usbmuxd
+openssh-server
+curl
+wget
+iputils-ping
+iproute2
+dnsutils
+mtr-tiny
+iperf3
+nmap
+tcpdump
+netcat-openbsd
+sshfs
+smbclient
+nfs-common
+
+# Disks, partitions and filesystems
+parted
+gdisk
+fdisk
+util-linux
+e2fsprogs
+xfsprogs
+btrfs-progs
+ntfs-3g
+exfatprogs
+f2fs-tools
+cryptsetup
+cryptsetup-bin
+lvm2
+mdadm
+zfsutils-linux
+smartmontools
+nvme-cli
+hdparm
+sdparm
+# SCSI, SAS and USB-bridge disks (sg_inq, sg_readcap)
+sg3-utils
+# Windows dynamic disks
+ldmtool
+
+# Cloning, imaging and recovery
+partclone
+fsarchiver
+gddrescue
+testdisk
+clonezilla
+sleuthkit
+foremost
+pv
+zstd
+xz-utils
+p7zip-full
+unzip
+zip
+# disk images: qemu-img and qemu-nbd open VMDK, VHDX and qcow2; E01 forensic images
+qemu-utils
+ewf-tools
+# secure erase; fake-capacity flash drives
+nwipe
+f3
+
+# Boot repair
+efibootmgr
+os-prober
+chntpw
+# Windows registry hives: hivexsh, hivexget, hivexml (libhivex-bin) and
+# hivexregedit (libwin-hivex-perl), to read and edit SYSTEM, SOFTWARE and SAM
+libhivex-bin
+libwin-hivex-perl
+
+# Backup and transfer
+rsync
+rclone
+restic
+borgbackup
+
+# Hardware diagnosis and inspection
+pciutils
+usbutils
+lshw
+inxi
+lm-sensors
+dmidecode
+memtester
+stress-ng
+htop
+btop
+iotop
+ncdu
+lsof
+strace
+# disk benchmarks; firmware updates; memory module details (decode-dimms)
+fio
+fwupd
+i2c-tools
+
+# For agents and humans in the shell
+git
+jq
+ripgrep
+fd-find
+python3
+binutils
+tree

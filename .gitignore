@@ -1,0 +1,18 @@
+# Development notes: kept locally, not published
+claude/
+
+# Claude Code's per-project settings
+# Anchored: image/rootfs/root/.claude/ is part of the image
+/.claude/
+
+# OS or editor files
+.DS_Store
+.vscode/
+.idea/
+dist/
+work/
+test-output/
+build.log
+boot-*.log
+test/full.done
+target/

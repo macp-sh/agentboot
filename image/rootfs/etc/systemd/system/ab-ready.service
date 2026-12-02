@@ -1,0 +1,13 @@
+# Virtual machines only: reports the stick's state on the first serial port so
+# the boot test (crates/boottest) can check a real boot. Holds no secrets.
+[Unit]
+Description=agentboot: report readiness on the serial console
+After=ab-boot.service ab-kiosk.service
+ConditionVirtualization=vm
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -c 'sleep 15; { echo AGENTBOOT-READY; cat /run/agentboot/state.json; echo "claude: $(claude --version 2>&1 | head -1)"; echo "kiosk: $(systemctl is-active ab-kiosk.service)"; echo "session: $(tmux has-session -t agentboot 2>/dev/null && echo up)"; echo "console: $(pgrep -x ab-console >/dev/null || pgrep -f /usr/local/bin/ab-console >/dev/null && echo running)"; echo "secureboot: $(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d " ")"; echo "zfs: $(modprobe zfs && echo loaded)"; echo AGENTBOOT-END; } > /dev/ttyS0 2>&1'
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,43 @@
+# The live session: cage (a single-window Wayland compositor) running foot full
+# screen on tty1, logged in as root. The "text console" boot entry starts
+# multi-user.target instead of graphical.target and sets ab.console=text, which
+# both skip this and leave tty1 to the autologin getty.
+#
+# Restart=always: detaching from tmux ends foot, and cage, with status 0, which
+# left tty1 black under on-failure. RestartMode=direct keeps each restart out of
+# the failed state, so OnFailure= only fires once the start limit below gives up
+# (a GPU without usable KMS, say) and tty1 falls back to a login. In the default
+# mode every crash passes through "failed" and the first one would hand tty1 to
+# the getty. https://manpages.ubuntu.com/manpages/noble/man5/systemd.service.5.html
+# Conflicts= doesn't stop that getty: starting it only queues a stop for this
+# unit, which by then is already failed.
+[Unit]
+Description=agentboot: full-screen terminal
+After=ab-boot.service systemd-user-sessions.service plymouth-quit-wait.service
+Conflicts=getty@tty1.service
+OnFailure=getty@tty1.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+ConditionKernelCommandLine=!ab.console=text
+
+[Service]
+User=root
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+EnvironmentFile=-/run/agentboot/kiosk.env
+ExecStartPre=-/usr/bin/plymouth quit --retain-splash
+ExecStart=/usr/bin/cage -s -- /usr/bin/foot
+Restart=always
+RestartMode=direct
+RestartSec=2
+
+[Install]
+WantedBy=graphical.target

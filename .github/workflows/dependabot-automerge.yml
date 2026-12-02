@@ -1,0 +1,36 @@
+name: dependabot-automerge
+# Dependabot PRs for patch, minor and digest-only updates merge themselves once `gate`
+# passes (the default-branch ruleset still applies); majors wait for a person.
+# Pattern from
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/automating-dependabot-with-github-actions
+on: pull_request
+permissions:
+  contents: read
+# A newer push supersedes the decision.
+concurrency:
+  group: dependabot-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  automerge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - name: Auto-merge unless major
+        env:
+          PR: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE: ${{ steps.meta.outputs.update-type }}
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+          HELD: ""
+        run: |
+          set -euo pipefail
+          gh pr merge --disable-auto "$PR" 2>/dev/null || true
+          [ "$UPDATE" = version-update:semver-major ] && { echo "major: left for a person"; exit 0; }
+          case " $HELD " in *" $ECOSYSTEM "*) echo "$ECOSYSTEM updates are left for a person here"; exit 0 ;; esac
+          gh pr merge --auto --rebase "$PR"

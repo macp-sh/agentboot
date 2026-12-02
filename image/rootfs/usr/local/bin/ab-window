@@ -1,0 +1,11 @@
+#!/bin/sh
+# tmux window 1 (F1): the menu (the console), and what it hands this window
+# to by exit code: ab-mount, then back. Claude Code has window 2 (ab-claude)
+# and the shell window 3, so the menu is never replaced by them.
+while :; do
+  ab-console "$@"; code=$?; set --
+  case $code in
+    12) ab-mount; printf '\nPress Enter for the menu.'; read -r _ ;;
+    *) sleep 1 ;;
+  esac
+done

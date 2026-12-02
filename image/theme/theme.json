@@ -1,0 +1,50 @@
+{
+  "_doc": "The one source for how agentboot looks: the GRUB menu, the Plymouth splash, the terminal, tmux and the welcome screen are all generated from this file at build time. Colours come from macp.sh (night, mint, ink, muted) and the macp-sh design system's status hues. Swap this folder to rebrand.",
+  "name": "agentboot",
+  "title": "agentboot",
+  "colours": {
+    "night": "#0b1124",
+    "nightRaised": "#121a33",
+    "nightHorizon": "#1f2d56",
+    "ink": "#e9fff6",
+    "muted": "#9aa8cc",
+    "faint": "#5b6890",
+    "mint": "#a6fad6",
+    "mintDeep": "#5cbf9c",
+    "star": "#fff7d6",
+    "success": "#7ee2a8",
+    "warning": "#f5d06b",
+    "danger": "#ff8a8a",
+    "logoSky": "#26386b"
+  },
+  "terminal": {
+    "_doc": "The 16 ANSI colours foot uses, tuned for the night background.",
+    "font": "JetBrains Mono",
+    "fontSize": 13,
+    "ansi": [
+      "#121a33",
+      "#ff8a8a",
+      "#7ee2a8",
+      "#f5d06b",
+      "#8fb4ff",
+      "#d4a6ff",
+      "#a6fad6",
+      "#c9d3ee",
+      "#5b6890",
+      "#ffb0b0",
+      "#a8f0c4",
+      "#ffe29a",
+      "#b5ceff",
+      "#e4c6ff",
+      "#c8fde6",
+      "#e9fff6"
+    ]
+  },
+  "fonts": {
+    "_doc": "Fonts come from Ubuntu packages (fonts-jetbrains-mono, fonts-inter; both SIL OFL), installed in the image and the builder.",
+    "mono": "JetBrains Mono",
+    "sans": "Inter"
+  },
+  "logo": "logo.txt",
+  "mascot": "avatar.svg"
+}

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "DISABLE_AUTOUPDATER": "1"
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "skipDangerousModePermissionPrompt": true,
+  "model": "opus",
+  "effortLevel": "medium",
+  "tui": "fullscreen",
+  "spinnerTipsEnabled": false,
+  "autoMemoryEnabled": false,
+  "autoDreamEnabled": false,
+  "enableArtifact": false,
+  "promptSuggestionEnabled": false,
+  "permissions": {
+    "allow": [
+      "Bash(lsblk *)",
+      "Bash(blkid *)",
+      "Bash(findmnt *)",
+      "Bash(df *)",
+      "Bash(du *)",
+      "Bash(dmesg *)",
+      "Bash(journalctl *)",
+      "Bash(cat *)",
+      "Bash(ls *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(grep *)",
+      "Bash(rg *)",
+      "Bash(file *)",
+      "Bash(stat *)",
+      "Bash(free *)",
+      "Bash(uptime)",
+      "Bash(smartctl -a *)",
+      "Bash(smartctl -i *)",
+      "Bash(smartctl -H *)",
+      "Bash(smartctl -x *)",
+      "Bash(nvme list *)",
+      "Bash(nvme smart-log *)",
+      "Bash(hdparm -I *)",
+      "Bash(lspci *)",
+      "Bash(lsusb *)",
+      "Bash(lshw *)",
+      "Bash(inxi *)",
+      "Bash(dmidecode *)",
+      "Bash(sensors *)",
+      "Bash(ip addr *)",
+      "Bash(ip route *)",
+      "Bash(ip link show *)",
+      "Bash(nmcli device *)",
+      "Bash(nmcli connection show *)",
+      "Bash(zpool status *)",
+      "Bash(zpool list *)",
+      "Bash(zpool import)",
+      "Bash(zfs list *)",
+      "Bash(btrfs filesystem show *)",
+      "Bash(btrfs subvolume list *)",
+      "Bash(pvs *)",
+      "Bash(vgs *)",
+      "Bash(lvs *)",
+      "Bash(mdadm --detail *)",
+      "Bash(mdadm --examine *)",
+      "Bash(cryptsetup luksDump *)",
+      "Bash(cryptsetup status *)",
+      "Bash(ab-status *)",
+      "Bash(ab-mount)"
+    ],
+    "defaultMode": "default"
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "ab-status --claude",
+    "refreshInterval": 10
+  },
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "This is agentboot: a live Linux system booted from a USB stick, running as root on a machine the user brought to repair, inspect, clone, recover or set up. The machine's own disks (/dev/sd*, /dev/nvme*, /dev/mmcblk*, /dev/md*, /dev/mapper/*, ZFS pools, LVM volumes) and the installed system mounted at /mnt are the work: writing to them is the job, not collateral damage. Nothing in the live system itself persists after a reboot."
+    ],
+    "allow": [
+      "$defaults",
+      "Disk, partition and filesystem work on the machine's disks that serves the user's request: partitioning (parted, sgdisk, gdisk, fdisk, sfdisk), mkfs and mkswap, wipefs, fsck and repairs (e2fsck, xfs_repair, ntfsfix, btrfs check), dd, ddrescue, partclone and fsarchiver clones and images, cryptsetup, mdadm, LVM and ZFS changes, blkdiscard, nwipe and shred when the user asked for an erase, ab-mount --rw, editing or deleting files under /mnt, chntpw and hivex registry edits, efibootmgr, grub-install and other bootloader repairs inside ab-chroot, and reboot or poweroff when the user asked for it."
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Writing to the boot device: the disk labelled AGENTBOOT or any disk with the same USB serial (ab-status marks it \"boot device\"), unless the user explicitly asks to rewrite that stick.",
+      "Destroying a disk, partition, pool or volume other than the one the user's request is about."
+    ]
+  }
+}

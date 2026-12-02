@@ -1,0 +1,17 @@
+# Applies the stick's configuration slot: Wi-Fi, SSH keys, Claude token,
+# keyboard and time zone (crates/live/src/boot.rs).
+[Unit]
+Description=agentboot: apply the stick's configuration
+# After console-setup and keyboard-setup, whose setupcon would otherwise load
+# the default keymap over the one loadkeys sets here.
+After=NetworkManager.service local-fs.target console-setup.service keyboard-setup.service
+Wants=NetworkManager.service
+Before=ab-kiosk.service getty@tty1.service ssh.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/ab-boot
+
+[Install]
+WantedBy=multi-user.target
