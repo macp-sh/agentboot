@@ -96,14 +96,14 @@ fn write(path: &Path, content: impl AsRef<[u8]>, mode: u32) -> Result<()> {
     Ok(())
 }
 
-fn download(url: &str) -> Result<Vec<u8>> {
+pub(crate) fn download(url: &str) -> Result<Vec<u8>> {
     let mut res = ureq::get(url)
         .call()
         .with_context(|| format!("download failed: {url}"))?;
     Ok(res.body_mut().with_config().limit(1 << 30).read_to_vec()?)
 }
 
-fn sha256_hex(data: &[u8]) -> String {
+pub(crate) fn sha256_hex(data: &[u8]) -> String {
     Sha256::digest(data)
         .iter()
         .map(|b| format!("{b:02x}"))

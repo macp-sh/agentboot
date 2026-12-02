@@ -175,22 +175,54 @@ fn assemble_cmds(rw: bool) -> Vec<Vec<String>> {
     ]
 }
 
-/// The zpool import command for one pool.
-fn zpool_import_cmd(pool: &str, rw: bool) -> Vec<String> {
+/// A pool `zpool import` offers: its name and its numeric id.
+#[derive(Debug, PartialEq)]
+struct Pool {
+    name: String,
+    id: String,
+}
+
+/// The zpool import command for one pool. By id, not name: the name comes from
+/// the disk being repaired, and one starting with "-" would be read as an option.
+fn zpool_import_cmd(pool: &Pool, rw: bool) -> Vec<String> {
     let mut a = vec!["zpool", "import", "-N", "-f", "-R", MNT];
     if !rw {
         a.extend(["-o", "readonly=on"]);
     }
-    a.push(pool);
+    a.push(&pool.id);
     a.iter().map(|s| s.to_string()).collect()
 }
 
-fn pools() -> Vec<String> {
-    run(&["zpool", "import"])
-        .out
-        .lines()
-        .filter_map(|l| l.trim().strip_prefix("pool: ").map(String::from))
-        .collect()
+fn pools() -> Vec<Pool> {
+    parse_pools(&run(&["zpool", "import"]).out)
+}
+
+/// The pools in `zpool import` output, each "pool: <name>" followed by its
+/// "id: <number>". A name ZFS itself would refuse (it must start with a letter
+/// and hold only letters, digits and _-.:) is left out, since it is later
+/// passed to `zpool export` by name.
+/// https://openzfs.github.io/openzfs-docs/man/master/8/zpool-create.8.html
+fn parse_pools(out: &str) -> Vec<Pool> {
+    let valid = |n: &str| {
+        n.starts_with(|c: char| c.is_ascii_alphabetic())
+            && n.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "_-.:".contains(c))
+    };
+    let mut found = Vec::new();
+    let mut name: Option<String> = None;
+    for l in out.lines().map(str::trim) {
+        if let Some(n) = l.strip_prefix("pool: ") {
+            name = Some(n.to_string());
+        } else if let (Some(id), Some(n)) = (l.strip_prefix("id: "), name.take()) {
+            if valid(&n) && !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()) {
+                found.push(Pool {
+                    name: n,
+                    id: id.to_string(),
+                });
+            }
+        }
+    }
+    found
 }
 
 fn assemble(state: &mut MountState, rw: bool) {
@@ -208,7 +240,7 @@ fn assemble(state: &mut MountState, rw: bool) {
     run_owned(&lvm);
     for pool in pools() {
         if run_owned(&zpool_import_cmd(&pool, rw)) {
-            state.zpools.push(pool);
+            state.zpools.push(pool.name);
         }
     }
 }
@@ -781,11 +813,42 @@ mod tests {
             root_mount_cmd(&c, true).join(" "),
             "mount -o rw /dev/nvme0n1p2 /mnt"
         );
-        assert!(zpool_import_cmd("tank", false)
+        let tank = Pool {
+            name: "tank".into(),
+            id: "1234567890".into(),
+        };
+        assert!(zpool_import_cmd(&tank, false)
             .join(" ")
-            .ends_with("-o readonly=on tank"));
-        assert!(!zpool_import_cmd("tank", true).contains(&"readonly=on".to_string()));
+            .ends_with("-o readonly=on 1234567890"));
+        assert!(!zpool_import_cmd(&tank, true).contains(&"readonly=on".to_string()));
         assert!(assemble_cmds(false)[0].contains(&"--readonly".to_string()));
+    }
+
+    #[test]
+    fn pools_are_imported_by_id_and_odd_names_left_out() {
+        let out = "   pool: tank
+     id: 1234567890
+  state: ONLINE
+
+   pool: -o
+     id: 42
+
+   pool: rpool
+     id: 987
+";
+        assert_eq!(
+            parse_pools(out),
+            vec![
+                Pool {
+                    name: "tank".into(),
+                    id: "1234567890".into()
+                },
+                Pool {
+                    name: "rpool".into(),
+                    id: "987".into()
+                },
+            ]
+        );
     }
 
     #[test]
