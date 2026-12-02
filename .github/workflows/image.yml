@@ -85,13 +85,6 @@ jobs:
           # A release is rebuilt from its own tag, so unreleased work never
           # reaches its ISO; only the packages and Claude Code are newer.
           ref: ${{ needs.resolve.outputs.tag || github.sha }}
-      # A hosted runner has about 14 GB free; the chroot, squashfs and ISO need
-      # more. These preinstalled toolchains are not used here.
-      # https://docs.github.com/en/actions/using-github-hosted-runners/using-github-hosted-runners/about-github-hosted-runners#standard-github-hosted-runners-for-public-repositories
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
-          df -h /
       # The toolchain comes from rust-toolchain.toml; rustup is on the runner.
       - name: Build the CLI and the boot test
         run: cargo build --release --locked -p agentboot -p agentboot-boottest
