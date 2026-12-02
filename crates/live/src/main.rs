@@ -1,6 +1,7 @@
 //! The tools on an agentboot stick, one binary (/usr/local/lib/agentboot/ab-live)
 //! with a symlink per command: ab-boot, ab-console, ab-status, ab-mount,
-//! ab-chroot, ab-wifi. `ab-live <command>` works too.
+//! ab-chroot, ab-wifi. `ab-live <command>` works too; `ab-live signin-check` is
+//! for the boot test.
 
 mod boot;
 mod console;
@@ -32,8 +33,9 @@ fn main() {
         "ab-status" => status::main(&args),
         "ab-mount" => report(mount::mount(&args).map(|_| 0)),
         "ab-chroot" => report(mount::chroot(&args)),
+        "ab-signin-check" => signin::check(),
         _ => {
-            eprintln!("usage: ab-boot | ab-console [wifi|signin] | ab-status [--line|--claude] | ab-mount [--rw|--unmount] | ab-chroot [command] | ab-wifi");
+            eprintln!("usage: ab-boot | ab-console [wifi|signin] | ab-status [--line|--claude] | ab-mount [--rw|--unmount] | ab-chroot [command] | ab-wifi | ab-live signin-check");
             2
         }
     };

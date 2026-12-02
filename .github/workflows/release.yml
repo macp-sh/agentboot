@@ -106,14 +106,14 @@ jobs:
         run: |
           set -euo pipefail
           cat > notes.md <<EOF
-          Download the agentboot CLI for your machine, unpack it and put \`agentboot\` on your PATH. Then, with Docker running:
+          Download the agentboot CLI for your machine and \`agentboot-amd64.iso\`, unpack the CLI and put \`agentboot\` on your PATH, then:
 
           \`\`\`sh
-          agentboot build --personalise
-          agentboot flash dist/agentboot-<date>-amd64-personal.iso
+          agentboot personalise --base agentboot-amd64.iso
+          agentboot flash agentboot-amd64-personal.iso
           \`\`\`
 
-          The first build downloads \`agentboot-src-$VERSION.tar.gz\` (checked against the hash built into the CLI) and builds the ISO from it on your machine. Check a download with \`sha256sum -c SHA256SUMS --ignore-missing\`.
+          To build the ISO yourself instead, with Docker: \`agentboot build --personalise\`. It downloads \`agentboot-src-$VERSION.tar.gz\` (checked against the hash built into the CLI) and builds from it. Check a download with \`sha256sum -c SHA256SUMS --ignore-missing\`.
           EOF
           gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --title "agentboot $VERSION" --notes-file notes.md --verify-tag
 
