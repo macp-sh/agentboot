@@ -41,9 +41,9 @@
     ]
   },
   "fonts": {
-    "_doc": "Fonts come from Ubuntu packages (fonts-jetbrains-mono, fonts-inter; both SIL OFL), installed in the image and the builder.",
+    "_doc": "Both SIL OFL. JetBrains Mono comes from Ubuntu's fonts-jetbrains-mono, in the image and the builder. Google Sans Flex is not packaged by Ubuntu: the build downloads it (pinned, checked; crates/cli/src/build/image.rs) and only renders images and GRUB's caption font from it.",
     "mono": "JetBrains Mono",
-    "sans": "Inter"
+    "sans": "Google Sans Flex"
   },
   "logo": "logo.txt",
   "mascot": "avatar.svg"
