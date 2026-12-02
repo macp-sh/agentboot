@@ -2,9 +2,11 @@ name: release
 
 # A version tag (v0.1.0, matching Cargo.toml's version) publishes a GitHub
 # release: the agentboot CLI for macOS and Linux, and the source archive the
-# CLI builds the ISO from when it runs outside a checkout. No ISO is
-# published: one built now would be out of date (packages, Claude Code) by the
-# time someone uses it, so each user builds their own with `agentboot build`.
+# CLI builds the ISO from when it runs outside a checkout. image.yml then
+# builds, boot-tests and attaches the base ISO, and rebuilds it on a schedule so
+# it doesn't go out of date (packages, Claude Code). It is called from here
+# because a release created with GITHUB_TOKEN starts no workflows of its own:
+# https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication#using-the-github_token-in-a-workflow
 on:
   push:
     tags: ["v*"]
@@ -114,3 +116,11 @@ jobs:
           The first build downloads \`agentboot-src-$VERSION.tar.gz\` (checked against the hash built into the CLI) and builds the ISO from it on your machine. Check a download with \`sha256sum -c SHA256SUMS --ignore-missing\`.
           EOF
           gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --title "agentboot $VERSION" --notes-file notes.md --verify-tag
+
+  image:
+    needs: publish
+    uses: ./.github/workflows/image.yml
+    with:
+      tag: ${{ github.ref_name }}
+    permissions:
+      contents: write
