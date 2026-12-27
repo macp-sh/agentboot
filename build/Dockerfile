@@ -1,7 +1,7 @@
 # The image builder: compiles the agentboot CLI and the live tools for Linux,
 # then an Ubuntu 24.04 amd64 stage with the tools `agentboot build --native`
 # runs. Images pinned by digest; Dependabot raises a PR when either moves.
-FROM rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS rust
+FROM rust:1.100.1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS rust
 WORKDIR /build
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates crates
